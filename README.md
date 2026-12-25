@@ -75,22 +75,26 @@ to run a command. The local CLI/MCP command path remains a separate legacy
 trusted-operator interface, not certified safe for autonomous task restore.
 Do not import real jobs/data, expose the portal via proxy/tunnel, or use
 unreviewed persisted commands. Loopback is not authentication from other
-processes in your trust domain. For manual testing use `daily serve` with
-a synthetic database and stop that foreground process yourself.
-
-
+processes in your trust domain. For manual testing use a synthetic database, then stop the exact foreground process with Ctrl+C.
 
 ```bash
-# Open visual dashboard in browser (http://localhost:3456)
-daily
-
-# Background Daemon Process Controls
-daily start     # Start background daemon on port 3456
-daily stop      # Legacy unsafe port-based stop; do not use with shared/unknown ports
-daily restart   # Legacy unsafe port-based stop/restart; use foreground manually instead
-daily status    # Check daemon PID and server health
+daily                 # Start foreground viewer
+daily start           # Same foreground viewer
+daily serve           # Same foreground viewer
+daily status          # Loopback TCP reachability only, never process identity
+# Stop with Ctrl+C in the exact terminal. Start again to restart.
 ```
 
+**Lifecycle migration:** the old detached launcher and port-based process
+termination are removed. `daily stop` and `daily restart` now refuse
+with a nonzero exit status, never signal a PID or inspect the port owner.
+The previous daemon's identity cannot be safely inferred from a responding
+port; manually verify its ownership before stopping it. No browser is
+opened automatically. Startup reports the URL only after successful bind,
+and an occupied port fails without changing the existing listener. A
+future background supervisor requires independently verified ownership. The old direct
+`bin/daily` alias shares the foreground lifecycle; its former placeholder
+watchdog/scan actions refuse rather than silently executing real scripts.
 ---
 
 ## 🤖 MCP Server Agent Configurations
@@ -285,11 +289,11 @@ const updates = await client.callTool({ name: 'daily_get_updates', arguments: { 
 
 | Command | Description |
 | :--- | :--- |
-| `daily` | Launches/opens the Web Dashboard at `http://localhost:3456` in your default browser. |
-| `daily start` | Starts the background daemon server on port `3456`. |
-| `daily stop` | Gracefully stops the running background daemon server. |
-| `daily restart` | Restarts the background daemon server and syncs the web assets. |
-| `daily status` | Checks process status, PID, port, and health of the daemon server. |
+| `daily` | Starts the foreground viewer at `http://127.0.0.1:3456`; no automatic browser. |
+| `daily start` | Starts the foreground local viewer on port `3456`. |
+| `daily stop` | Disabled; stop your exact foreground terminal with Ctrl+C. |
+| `daily restart` | Disabled; stop your exact foreground terminal and start again. |
+| `daily status` | Reports only local TCP reachability; process identity unverified. |
 | `daily list` | Prints formatted intelligence feed entries to the terminal. |
 | `daily list --category os_project` | Filters terminal output by category (`os_project`, `ai_tool`, `tech_news`, `custom`). |
 | `daily add [flags]` | Inserts a new markdown update entry directly from the CLI. |

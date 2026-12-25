@@ -1,30 +1,24 @@
 #!/usr/bin/env node
 
 const path = require('node:path');
-const http = require('node:http');
-const { spawn, execSync } = require('node:child_process');
-const db = require('../data/db.js');
+const net = require('node:net');
+// Lifecycle/status/help must not initialize the workspace database.
+const data = () => require('../data/db.js');
 
 const args = process.argv.slice(2);
 const command = args[0];
 
 async function main() {
-  if (!command) {
-    await launchDashboard();
-    return;
-  }
-
-  switch (command) {
+  switch (command || 'start') {
+    case 'start':
     case 'serve':
       runServer();
       break;
 
     case 'stop':
-      await stopServer();
-      break;
-
     case 'restart':
-      await restartServer();
+      console.error('Foreground-only mode: no verified daemon ownership. No process was signaled. Stop the exact terminal you started with Ctrl+C; then run daily start again.');
+      process.exitCode = 1;
       break;
 
     case 'status':
@@ -48,7 +42,7 @@ async function main() {
       break;
 
     case 'stats':
-      console.log(JSON.stringify(db.getStats(), null, 2));
+      console.log(JSON.stringify(data().getStats(), null, 2));
       break;
 
     case 'watchdog':
@@ -82,124 +76,50 @@ async function main() {
   }
 }
 
-async function launchDashboard() {
-  const port = process.env.DAILY_PORT || 3456;
-  const isRunning = await checkPortRunning(port);
-
-  if (!isRunning) {
-    console.log(`Starting Daily background server on port ${port}...`);
-    spawnBackgroundServer();
-    await new Promise(r => setTimeout(r, 600));
+function configuredPort({ allowEphemeral = false } = {}) {
+  const value = process.env.DAILY_PORT ?? '3456';
+  if (!/^[0-9]{1,5}$/.test(value) || Number(value) > 65535 ||
+      (!allowEphemeral && Number(value) === 0)) {
+    throw new Error('DAILY_PORT must be an integer ' + (allowEphemeral ? '0' : '1') + '..65535.');
   }
-
-  const url = `http://localhost:${port}`;
-  console.log(`\n✨ Daily Workspace Dashboard active at: ${url}\n`);
-
-  try {
-    if (process.platform === 'darwin') {
-      execSync(`open ${url}`);
-    } else if (process.platform === 'win32') {
-      execSync(`start ${url}`);
-    } else {
-      execSync(`xdg-open ${url} >/dev/null 2>&1 || true`);
-    }
-  } catch (e) {
-    console.log(`Open ${url} in your browser.`);
-  }
-}
-
-function spawnBackgroundServer() {
-  const serverPath = path.join(__dirname, '..', 'server', 'index.js');
-  const child = spawn('node', [serverPath], {
-    detached: true,
-    stdio: 'ignore'
-  });
-  child.unref();
-}
-
-async function stopServer() {
-  const port = process.env.DAILY_PORT || 3456;
-  const isRunning = await checkPortRunning(port);
-
-  if (!isRunning) {
-    console.log(`Daily server is not running on port ${port}.`);
-    return;
-  }
-
-  try {
-    let killed = false;
-    try {
-      const pids = execSync(`lsof -t -i:${port} 2>/dev/null || fuser ${port}/tcp 2>/dev/null || pgrep -f "daily serve|server/index.js"`)
-        .toString()
-        .trim()
-        .split('\n')
-        .map(s => s.trim())
-        .filter(Boolean);
-
-      for (const pid of pids) {
-        if (pid && pid !== String(process.pid)) {
-          execSync(`kill -9 ${pid} 2>/dev/null || true`);
-          killed = true;
-        }
-      }
-    } catch (e) {
-      // Fallback
-    }
-
-    console.log(`🛑 Daily background server on port ${port} has been stopped.`);
-  } catch (e) {
-    console.error(`Failed to stop server: ${e.message}`);
-  }
-}
-
-async function restartServer() {
-  const port = process.env.DAILY_PORT || 3456;
-  console.log(`Restarting Daily server...`);
-  await stopServer();
-  await new Promise(r => setTimeout(r, 600));
-  spawnBackgroundServer();
-  await new Promise(r => setTimeout(r, 600));
-  console.log(`✨ Daily server restarted successfully at http://localhost:${port}`);
+  return Number(value);
 }
 
 async function showStatus() {
-  const port = process.env.DAILY_PORT || 3456;
-  const isRunning = await checkPortRunning(port);
-
-  console.log('\n=== DAILY WORKSPACE STATUS ===\n');
-  console.log(`Server Status:  ${isRunning ? '🟢 ONLINE (http://localhost:' + port + ')' : '🔴 OFFLINE'}`);
-  
-  if (isRunning) {
-    try {
-      const res = await fetch(`http://localhost:${port}/api/stats`);
-      const stats = await res.json();
-      console.log(`Total Feed:     ${stats.updates.total} entries (${stats.updates.unread} unread)`);
-      console.log(`Cron Tasks:     ${stats.tasks.active} active / ${stats.tasks.total} total`);
-      console.log(`MCP Server:     Stdio Active`);
-    } catch (e) {
-      // ignore
+  const port = configuredPort();
+  // TCP reachability is not process ownership. Never query an unknown
+  // responder's HTTP API or misrepresent its identity/metrics as Daily.
+  const reachable = await new Promise(resolve => {
+    const socket = net.createConnection({ host: '127.0.0.1', port });
+    let completed = false;
+    function finish(value) {
+      if (completed) return;
+      completed = true;
+      socket.destroy();
+      resolve(value);
     }
-  }
-  console.log(`Database Path:  /home/zius/.daily/data/daily.db\n`);
-}
-
-function checkPortRunning(port) {
-  return new Promise((resolve) => {
-    const req = http.get(`http://localhost:${port}/api/stats`, (res) => {
-      resolve(res.statusCode === 200);
-    });
-    req.on('error', () => resolve(false));
-    req.setTimeout(500, () => {
-      req.destroy();
-      resolve(false);
-    });
+    socket.once('connect', () => finish(true));
+    socket.once('error', () => finish(false));
+    socket.setTimeout(500, () => finish(false));
   });
+  console.log(reachable
+    ? `Port 127.0.0.1:${port} accepts TCP connections; process identity is unverified.`
+    : `No TCP connection confirmed on 127.0.0.1:${port}; Daily status is unverified.`);
 }
 
 function runServer() {
-  console.log('Starting local Daily dashboard in foreground (task execution disabled)...');
+  const port = configuredPort({allowEphemeral:true});
   const { startServer } = require('../server/index.js');
-  startServer();
+  const server = startServer(port);
+  server.once('error', err => {
+    console.error(err.code === 'EADDRINUSE'
+      ? 'Port already occupied. No existing process was changed. Choose another DAILY_PORT.'
+      : 'Daily could not start: ' + err.message);
+    process.exitCode = 1;
+  });
+  server.once('listening', () => {
+    console.log(`Open http://127.0.0.1:${server.address().port} in your browser. Stop this foreground terminal with Ctrl+C.`);
+  });
 }
 
 function runMcp() {
@@ -220,7 +140,7 @@ function handleAdd(cmdArgs) {
   }
 
   const tags = tagsStr ? tagsStr.split(',').map(s => s.trim()) : [];
-  const created = db.addUpdate({
+  const created = data().addUpdate({
     title,
     category,
     markdown_content: content,
@@ -239,7 +159,7 @@ function handleList(cmdArgs) {
   const limit = params.limit ? parseInt(params.limit, 10) : 10;
   const category = params.category || params.c;
 
-  const updates = db.getUpdates({ category, limit });
+  const updates = data().getUpdates({ category, limit });
 
   console.log(`\n=== DAILY INTELLIGENCE FEED (${updates.length} entries) ===\n`);
   if (updates.length === 0) {
@@ -263,7 +183,7 @@ function handleList(cmdArgs) {
 function handleTaskCommand(taskArgs) {
   const sub = taskArgs[0];
   if (!sub || sub === 'list') {
-    const tasks = db.getTasks();
+    const tasks = data().getTasks();
     console.log('\n=== AUTONOMOUS TASKS & CRON JOBS ===\n');
     console.log(formatTaskTable(tasks));
     return;
@@ -291,7 +211,7 @@ function handleTaskCommand(taskArgs) {
       process.exit(1);
     }
     const newStatus = sub === 'pause' ? 'paused' : 'active';
-    const updated = db.updateTask(taskId, { status: newStatus });
+    const updated = data().updateTask(taskId, { status: newStatus });
     console.log(`✅ Task "${taskId}" status changed to: ${updated.status}`);
     return;
   }
@@ -302,7 +222,7 @@ function handleTaskCommand(taskArgs) {
       console.error('Usage: daily task add --id <id> --name <name> --cmd <command> --schedule <cron/interval>');
       process.exit(1);
     }
-    const created = db.addTask({
+    const created = data().addTask({
       id: params.id,
       name: params.name,
       command_or_prompt: params.cmd,
@@ -372,11 +292,10 @@ function printHelp() {
 Daily — Workspace, Intelligence Feed & Autonomous Task Dashboard
 
 USAGE:
-  daily                      Launch/open the Web Dashboard in browser
-  daily stop                 Stop the background server daemon
-  daily restart              Restart the background server daemon
-  daily status               Display process status and database metrics
-  daily serve                Run server + scheduler in foreground
+  daily / daily start        Start the local viewer in foreground
+  daily serve                Same foreground viewer (task execution disabled)
+  daily stop/restart         Disabled; stop the exact terminal with Ctrl+C
+  daily status               Report loopback port reachability, identity unverified
   daily list                 Print recent feed updates to terminal
   daily add [flags]          Add a new update entry via CLI
   daily task list            Display autonomous tasks table
