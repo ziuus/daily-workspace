@@ -65,14 +65,29 @@ npm install -g @ziuus/daily
 
 ### Starting the Workspace Dashboard
 
+**Safe local viewer default:** the dashboard binds only to IPv4 loopback
+(`http://127.0.0.1:3456`), rejects foreign Host/Origin/peer requests and does
+not start any persisted commands or background scheduler. Feed reading and
+local feed editing remain available; task records and logs are view-only
+in the web portal, and HTTP task mutations/triggers return 403. The older
+bundled frontend may still show task controls; these are not authorization
+to run a command. The local CLI/MCP command path remains a separate legacy
+trusted-operator interface, not certified safe for autonomous task restore.
+Do not import real jobs/data, expose the portal via proxy/tunnel, or use
+unreviewed persisted commands. Loopback is not authentication from other
+processes in your trust domain. For manual testing use `daily serve` with
+a synthetic database and stop that foreground process yourself.
+
+
+
 ```bash
 # Open visual dashboard in browser (http://localhost:3456)
 daily
 
 # Background Daemon Process Controls
 daily start     # Start background daemon on port 3456
-daily stop      # Stop background daemon
-daily restart   # Restart server & sync web assets
+daily stop      # Legacy unsafe port-based stop; do not use with shared/unknown ports
+daily restart   # Legacy unsafe port-based stop/restart; use foreground manually instead
 daily status    # Check daemon PID and server health
 ```
 
@@ -283,7 +298,7 @@ const updates = await client.callTool({ name: 'daily_get_updates', arguments: { 
 | `daily task pause <id>` | Pauses automatic cron execution for task `<id>`. |
 | `daily task resume <id>` | Resumes automatic cron execution for task `<id>`. |
 | `daily task add [flags]` | Registers a new autonomous cron script. |
-| `daily serve` | Runs the REST API server and task scheduler in the foreground. |
+| `daily serve` | Runs the loopback local dashboard in foreground; task execution disabled. |
 | `daily mcp` | Launches the Stdio MCP Server for AI agents. |
 
 ---
@@ -310,7 +325,7 @@ The local HTTP server on port `3456` exposes JSON REST endpoints:
 * `DELETE /api/updates/:id` — Delete an update entry.
 * `GET /api/tasks` — List all registered tasks (`?status=...`).
 * `POST /api/tasks` — Register a new autonomous task.
-* `POST /api/tasks/:id/trigger` — Execute task immediately.
+* `POST /api/tasks/:id/trigger` — Disabled in the local portal (403).
 * `GET /api/tasks/:id/logs` — Fetch execution log history for a task.
 * `DELETE /api/tasks/:id` — Delete a task registration.
 
