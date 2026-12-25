@@ -197,7 +197,7 @@ function checkPortRunning(port) {
 }
 
 function runServer() {
-  console.log('Starting Daily API Server & Scheduler in foreground...');
+  console.log('Starting local Daily dashboard in foreground (task execution disabled)...');
   const { startServer } = require('../server/index.js');
   startServer();
 }
