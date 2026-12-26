@@ -6,7 +6,6 @@ import RightSidebar from './components/RightSidebar.jsx';
 import TaskManagementView from './components/TaskManagementView.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import AddUpdateModal from './components/AddUpdateModal.jsx';
-import AddTaskModal from './components/AddTaskModal.jsx';
 import TaskLogsModal from './components/TaskLogsModal.jsx';
 import DateNavigator from './components/DateNavigator.jsx';
 
@@ -29,7 +28,6 @@ export default function App() {
   // Modals
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAddUpdateOpen, setIsAddUpdateOpen] = useState(false);
-  const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
   const [activeLogTask, setActiveLogTask] = useState(null);
 
   // Mobile state
@@ -147,62 +145,6 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
-  };
-
-  const handleTriggerTask = async (taskId) => {
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'running' } : t));
-    try {
-      const res = await fetch(`/api/tasks/${taskId}/trigger`, { method: 'POST' });
-      const result = await res.json();
-      fetchData();
-    } catch (e) {
-      console.error(e);
-      fetchData();
-    }
-  };
-
-  const handleToggleTaskPause = async (taskId, newStatus) => {
-    try {
-      const res = await fetch(`/api/tasks/${taskId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
-      });
-      const updated = await res.json();
-      setTasks(prev => prev.map(t => t.id === taskId ? updated : t));
-      fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleAddTask = async (taskData) => {
-    try {
-      const res = await fetch('/api/tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(taskData)
-      });
-      const created = await res.json();
-      setTasks(prev => [...prev, created]);
-      fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleDeleteTask = async (taskId) => {
-    try {
-      await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
-      setTasks(prev => prev.filter(t => t.id !== taskId));
-      fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleRunWatchdog = async () => {
-    handleTriggerTask('system-watchdog');
   };
 
   const fetchStatsOnly = async () => {
@@ -346,8 +288,6 @@ export default function App() {
         setActiveTab={setActiveTab}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenAddUpdate={() => setIsAddUpdateOpen(true)}
-        onOpenAddTask={() => setIsAddTaskOpen(true)}
-        onRunWatchdog={handleRunWatchdog}
         onRefresh={fetchData}
         unreadCount={unreadCount}
         isRefreshing={isLoading}
@@ -385,14 +325,10 @@ export default function App() {
         {/* Center - Reading Canvas */}
         <main className="flex-1 min-w-0 relative">
           {activeTab === 'tasks' ? (
-            /* Autonomous Tasks Full Management Tab */
+            /* Read-only task history */
             <TaskManagementView
               tasks={tasks}
-              onTriggerTask={handleTriggerTask}
-              onToggleTaskPause={handleToggleTaskPause}
-              onDeleteTask={handleDeleteTask}
               onViewLogs={(t) => setActiveLogTask(t)}
-              onOpenAddTask={() => setIsAddTaskOpen(true)}
             />
           ) : (
             /* Feed & Intelligence Canvas */
@@ -410,10 +346,7 @@ export default function App() {
           <RightSidebar
             stats={stats}
             tasks={tasks}
-            onTriggerTask={handleTriggerTask}
-            onToggleTaskPause={handleToggleTaskPause}
             onViewLogs={(t) => setActiveLogTask(t)}
-            onOpenAddTask={() => setIsAddTaskOpen(true)}
           />
         </aside>
 
@@ -439,12 +372,6 @@ export default function App() {
         isOpen={isAddUpdateOpen}
         onClose={() => setIsAddUpdateOpen(false)}
         onAddUpdate={handleAddUpdate}
-      />
-
-      <AddTaskModal
-        isOpen={isAddTaskOpen}
-        onClose={() => setIsAddTaskOpen(false)}
-        onAddTask={handleAddTask}
       />
 
       <TaskLogsModal

@@ -1,11 +1,8 @@
 import React from 'react';
 import { 
   Sparkles, 
-  Terminal, 
   Search, 
   Plus, 
-  Activity, 
-  Bot, 
   RefreshCw, 
   Flame, 
   Cpu, 
@@ -20,8 +17,6 @@ export default function Header({
   setActiveTab, 
   onOpenSearch, 
   onOpenAddUpdate, 
-  onOpenAddTask, 
-  onRunWatchdog,
   onRefresh,
   unreadCount,
   isRefreshing,
@@ -109,18 +104,9 @@ export default function Header({
           </kbd>
         </button>
 
-        {/* Live System Status Badges - Desktop Only */}
-        <div className="hidden xl:flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-slate-950/60 border border-white/5 text-[11px] font-mono text-slate-400">
-          <span className="flex items-center space-x-1 text-emerald-400">
-            <Bot className="w-3 h-3" />
-            <span>MCP: Online</span>
-          </span>
-          <span className="text-slate-600">•</span>
-          <span className="flex items-center space-x-1 text-sky-400">
-            <Activity className="w-3 h-3" />
-            <span>Workers 3/3</span>
-          </span>
-        </div>
+        <span className="hidden xl:block px-2.5 py-1 rounded-lg bg-slate-950/60 border border-white/5 text-[11px] font-mono text-slate-300">
+          Local viewer
+        </span>
 
         {/* Refresh button */}
         <button
@@ -140,13 +126,6 @@ export default function Header({
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden xs:inline">Update</span>
-          </button>
-          <button
-            onClick={onOpenAddTask}
-            className="flex items-center space-x-1 px-2.5 py-1.5 sm:px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs border border-white/10 transition-all"
-          >
-            <Terminal className="w-3.5 h-3.5 text-sky-400" />
-            <span className="hidden xs:inline">Task</span>
           </button>
         </div>
       </div>

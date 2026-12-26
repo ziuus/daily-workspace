@@ -117,6 +117,24 @@ test('actual loopback HTTP and SQLite: feed stays usable, task writes/trigger de
   assert.equal((await rawRequest('/')).status,200);
 });
 
+test('served browser bundle describes the viewer and no longer offers task mutation',async t=>{
+  const server=startServer(0);
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));});
+  await new Promise((resolve,reject)=>server.once('listening',resolve).once('error',reject));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const page=await fetch(origin+'/');
+  assert.equal(page.status,200);
+  const entry=(await page.text()).match(/src="(\/assets\/[^"]+\.js)"/);
+  assert.ok(entry,'packaged JavaScript must be linked from the served page');
+  const response=await fetch(origin+entry[1]);
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('content-type'),/javascript/);
+  const script=await response.text();
+  assert.match(script,/Task execution is disabled/);
+  assert.match(script,/View Logs/);
+  assert.doesNotMatch(script,/Register New Task|Run Now|Workers 3\/3|MCP: Online|\/api\/tasks\/[^"' ]*\/trigger/);
+});
+
 test('invalid string ports are rejected before listener construction',()=>{
   for(const port of ['123abc','123;echo UNSAFE','-1','65536','']) assert.throws(()=>startServer(port),/DAILY_PORT/);
 });

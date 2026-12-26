@@ -18,27 +18,11 @@
 
 ---
 
-## 🖥️ Dashboard Interface Preview
+## Dashboard
 
-```
-┌────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ [D] DAILY WORKSPACE v1.1 • MCP: Online • Workers 3/3            [Search ⌘K] [🎨 Themes] [+New Entry]   │
-├───────────────────────────┬────────────────────────────────────────────┬───────────────────────────────┤
-│ FEED TIMELINE             │ READING CANVAS                             │ WORKSPACE METRICS             │
-│                           │                                            │                               │
-│ [OS REPO] browser-use     │ # browser-use: Web Automation Engine       │ ┌───────────────────────────┐ │
-│ ⚡ +1,420 stars/day        │                                            │ │ OS Repos Tracked    5     │ │
-│ 2m ago                    │ Explosive open-source browser automation   │ │ Active Cron Jobs    3/4   │ │
-│                           │ framework for LLM agents.                  │ └───────────────────────────┘ │
-│ [AI TOOL] Claude 3.7      │                                            │                               │
-│ Hybrid Reasoning          │ ```python                                  │ AUTONOMOUS TASKS              │
-│ 1h ago                    │ agent = Agent(task="Scrape news...")       │                               │
-│                           │ await agent.run()                          │ ● reddit-warmup    [RUN NOW]  │
-│ [NEWS] Node.js 22 LTS     │ ```                                        │ ● ai-news-scraper  [RUN NOW]  │
-│ Native SQLite & WS        │                                            │ ◐ repo-star-track  [PAUSED]   │
-│ 1d ago                    │ > [!NOTE] Native Stdio MCP Integration     │ ● system-watchdog  [RUN NOW]  │
-└───────────────────────────┴────────────────────────────────────────────┴───────────────────────────────┘
-```
+Use **All Feed** to read, search or add local updates. Open **Tasks** to
+inspect saved task records and their past logs. Task execution and editing
+are disabled in the browser, even for records saved with an active status.
 
 ---
 
@@ -48,7 +32,7 @@
 * **📰 Curated Intelligence Feed**: Track shortlisted viral open-source repositories (velocity, star growth, repo links), trending AI tools & LLM releases, and high-signal tech news.
 * **🎨 22-Theme Studio & Dynamic Workspace Engine**: 22 hand-curated color presets (11 Light / 11 Dark) that transform 100% of the workspace interface (headers, sidebars, badges, buttons, dots, and surfaces).
 * **☀️/🌙 Paired Light & Dark Mode Toggling**: The Sun/Moon header button smoothly toggles between paired Light and Dark versions of your active theme family (e.g. *Rose Quartz* ↔ *Velvet Crimson Rose*).
-* **🤖 Autonomous Task & Cron Hub**: Manage background scripts (Python scripts, scrapers, system health watchdogs). Monitor status (`active`, `paused`, `running`, `error`), last/next run times, and live terminal logs.
+* **Task history**: Inspect saved statuses, schedules and previous logs without running or changing tasks in the viewer.
 * **🔌 Built-in MCP Server (`daily-mcp`)**: Native Stdio Model Context Protocol integration enabling AI agents to push markdown updates, read feed entries, and trigger tasks on demand.
 * **✍️ Rich GFM Markdown Renderer**: Built-in renderer with code syntax highlighting, copy-to-clipboard buttons, formatted tables, task checklists, and GFM callout blocks (`[!NOTE]`, `[!TIP]`, `[!WARNING]`).
 * **📦 Zero-Dependency SQLite Storage**: Powered by Node.js native `node:sqlite` for high-performance WAL-mode storage in `~/.daily/data/daily.db`.
@@ -69,9 +53,9 @@ npm install -g @ziuus/daily
 (`http://127.0.0.1:3456`), rejects foreign Host/Origin/peer requests and does
 not start any persisted commands or background scheduler. Feed reading and
 local feed editing remain available; task records and logs are view-only
-in the web portal, and HTTP task mutations/triggers return 403. The older
-bundled frontend may still show task controls; these are not authorization
-to run a command. The local CLI/MCP command path remains a separate legacy
+in the web portal, and HTTP task mutations/triggers return 403. The bundled
+frontend does not display task execution or editing controls. The local
+CLI/MCP command path remains a separate legacy
 trusted-operator interface, not certified safe for autonomous task restore.
 Do not import real jobs/data, expose the portal via proxy/tunnel, or use
 unreviewed persisted commands. Loopback is not authentication from other
@@ -322,16 +306,15 @@ Click the **Themes 🎨** button in the header bar to choose from 22 hand-crafte
 
 The local HTTP server on port `3456` exposes JSON REST endpoints:
 
-* `GET /api/stats` — Workspace metrics (counts, unread, task statuses, system health).
+* `GET /api/stats` — Workspace counts and whether the viewer enables task execution.
 * `GET /api/updates` — Query feed updates (`?category=...&search=...&limit=...`).
 * `POST /api/updates` — Add a new update entry.
 * `PATCH /api/updates/:id/read` — Toggle read/unread status.
 * `DELETE /api/updates/:id` — Delete an update entry.
 * `GET /api/tasks` — List all registered tasks (`?status=...`).
-* `POST /api/tasks` — Register a new autonomous task.
-* `POST /api/tasks/:id/trigger` — Disabled in the local portal (403).
-* `GET /api/tasks/:id/logs` — Fetch execution log history for a task.
-* `DELETE /api/tasks/:id` — Delete a task registration.
+* `GET /api/tasks/:id` — Fetch one saved task record.
+* `GET /api/tasks/:id/logs` — Fetch historical logs for a task.
+* All non-GET task requests (including add, edit, run and delete) are disabled in the local viewer (403).
 
 ---
 
