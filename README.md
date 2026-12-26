@@ -65,6 +65,8 @@ npm install -g @ziuus/daily
 
 New databases start empty; feed entries and executable tasks must be added explicitly. Existing entries, tasks and logs are preserved on upgrade, including previously seeded records. The dashboard preview above is illustrative.
 
+Feed timestamps are returned as ISO 8601 UTC (e.g. `2026-12-26T05:00:00.000Z`). The MCP `daily_get_updates` tool accepts an inclusive ISO timestamp with `Z` or a numeric UTC offset in `since`; same-day updates are included when they meet that boundary. Existing stored timestamps are not rewritten.
+
 A manual task trigger runs once; it does not resume a paused schedule. Use `daily task resume <id>` explicitly to enable scheduling again. Failed or missing manual tasks return a nonzero CLI exit status and an MCP tool error.
 
 ### Starting the Workspace Dashboard

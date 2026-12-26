@@ -73,11 +73,13 @@ function initSchema(db) {
 
 function getUpdates({ since, category, search, limit = 50, offset = 0, tag, read_status } = {}) {
   const db = getDb();
-  let sql = 'SELECT * FROM updates WHERE 1=1';
+  let sql = "SELECT *, strftime('%Y-%m-%dT%H:%M:%fZ', created_at) AS created_at_utc FROM updates WHERE 1=1";
   const params = [];
 
   if (since) {
-    sql += ' AND created_at >= ?';
+    // SQLite CURRENT_TIMESTAMP is UTC but stored with a space, not ISO's T.
+    // Comparing raw strings loses same-day records and mishandles offsets.
+    sql += ' AND julianday(created_at) >= julianday(?)';
     params.push(since);
   }
   if (category && category !== 'all') {
@@ -98,7 +100,8 @@ function getUpdates({ since, category, search, limit = 50, offset = 0, tag, read
     params.push(`"%${tag}"%`);
   }
 
-  sql += ' ORDER BY created_at DESC LIMIT ? OFFSET ?';
+  // Stable ordering even when several updates land in one second.
+  sql += ' ORDER BY julianday(created_at) DESC, id DESC LIMIT ? OFFSET ?';
   params.push(Number(limit), Number(offset));
 
   const stmt = db.prepare(sql);
@@ -108,7 +111,7 @@ function getUpdates({ since, category, search, limit = 50, offset = 0, tag, read
 
 function getUpdateById(id) {
   const db = getDb();
-  const stmt = db.prepare('SELECT * FROM updates WHERE id = ?');
+  const stmt = db.prepare("SELECT *, strftime('%Y-%m-%dT%H:%M:%fZ', created_at) AS created_at_utc FROM updates WHERE id = ?");
   const row = stmt.get(id);
   return row ? formatUpdateRow(row) : null;
 }
@@ -267,8 +270,12 @@ function getStats() {
 }
 
 function formatUpdateRow(row) {
+  const { created_at_utc, ...fields } = row;
   return {
-    ...row,
+    ...fields,
+    // Explicit UTC prevents clients treating a zone-less SQLite timestamp as local.
+    // Preserve unparseable legacy values instead of rewriting stored records.
+    created_at: created_at_utc ?? row.created_at,
     tags: row.tags ? safeJsonParse(row.tags, []) : [],
     metadata: row.metadata ? safeJsonParse(row.metadata, {}) : {}
   };
