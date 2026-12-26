@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Header from './components/Header.jsx';
 import LeftSidebar from './components/LeftSidebar.jsx';
 import ReadingCanvas from './components/ReadingCanvas.jsx';
@@ -8,6 +8,7 @@ import CommandPalette from './components/CommandPalette.jsx';
 import AddUpdateModal from './components/AddUpdateModal.jsx';
 import TaskLogsModal from './components/TaskLogsModal.jsx';
 import DateNavigator from './components/DateNavigator.jsx';
+import { readUpdateReceipt, requireDeletedUpdate } from './feedReceipt.js';
 
 const PAGE_SIZE = 50;
 
@@ -16,6 +17,8 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [stats, setStats] = useState(null);
   const [selectedUpdate, setSelectedUpdate] = useState(null);
+  const [feedActionError, setFeedActionError] = useState('');
+  const pendingEntryWrites = useRef(new Set());
 
   const [activeTab, setActiveTab] = useState('all');
   const [filterRead, setFilterRead] = useState('all');
@@ -100,51 +103,55 @@ export default function App() {
   };
 
   const handleToggleRead = async (id, newReadStatus) => {
+    if (pendingEntryWrites.current.has(id)) return;
+    pendingEntryWrites.current.add(id);
+    setFeedActionError('');
     try {
       const res = await fetch(`/api/updates/${id}/read`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ read_status: newReadStatus })
       });
-      const updated = await res.json();
+      const updated = await readUpdateReceipt(res, { id, readStatus: newReadStatus });
       setUpdates(prev => prev.map(u => u.id === id ? updated : u));
-      if (selectedUpdate && selectedUpdate.id === id) {
-        setSelectedUpdate(updated);
-      }
+      setSelectedUpdate(prev => prev?.id === id ? updated : prev);
       fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setFeedActionError('Could not change read status. Refresh the feed to check the saved status.');
+    } finally {
+      pendingEntryWrites.current.delete(id);
     }
   };
 
   const handleDeleteUpdate = async (id) => {
+    if (pendingEntryWrites.current.has(id)) return;
+    pendingEntryWrites.current.add(id);
+    setFeedActionError('');
     try {
-      await fetch(`/api/updates/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/updates/${id}`, { method: 'DELETE' });
+      await requireDeletedUpdate(res);
       setUpdates(prev => prev.filter(u => u.id !== id));
-      if (selectedUpdate && selectedUpdate.id === id) {
-        const remaining = updates.filter(u => u.id !== id);
-        setSelectedUpdate(remaining.length > 0 ? remaining[0] : null);
-      }
+      const next = updates.find(u => u.id !== id) ?? null;
+      setSelectedUpdate(prev => prev?.id === id ? next : prev);
       fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setFeedActionError('Could not delete the entry. Refresh the feed to check whether it is still saved.');
+    } finally {
+      pendingEntryWrites.current.delete(id);
     }
   };
 
   const handleAddUpdate = async (updateData) => {
-    try {
-      const res = await fetch('/api/updates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updateData)
-      });
-      const created = await res.json();
-      setUpdates(prev => [created, ...prev]);
-      setSelectedUpdate(created);
-      fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
-    }
+    setFeedActionError('');
+    const res = await fetch('/api/updates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updateData)
+    });
+    const created = await readUpdateReceipt(res);
+    setUpdates(prev => [created, ...prev]);
+    setSelectedUpdate(created);
+    fetchStatsOnly();
   };
 
   const fetchStatsOnly = async () => {
@@ -288,12 +295,18 @@ export default function App() {
         setActiveTab={setActiveTab}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenAddUpdate={() => setIsAddUpdateOpen(true)}
-        onRefresh={fetchData}
+        onRefresh={() => { setFeedActionError(''); fetchData(); }}
         unreadCount={unreadCount}
         isRefreshing={isLoading}
         onOpenMobileMenu={handleMobileMenuOpen}
         isMobileMenuOpen={isMobileSidebarOpen}
       />
+
+      {feedActionError && (
+        <p role="alert" className="shrink-0 border-b border-amber-500/30 bg-amber-900/20 px-4 py-2 text-sm text-amber-100">
+          {feedActionError}
+        </p>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden relative">

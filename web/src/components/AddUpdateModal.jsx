@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, Plus, Sparkles } from 'lucide-react';
 
 export default function AddUpdateModal({ isOpen, onClose, onAddUpdate }) {
@@ -8,12 +8,15 @@ export default function AddUpdateModal({ isOpen, onClose, onAddUpdate }) {
   const [tags, setTags] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
   const [starGrowth, setStarGrowth] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const savePending = useRef(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title || !content) return;
+    if (!title.trim() || !content.trim() || savePending.current) return;
 
     const tagsArr = tags ? tags.split(',').map(s => s.trim()) : [];
     const metadata = {};
@@ -22,21 +25,31 @@ export default function AddUpdateModal({ isOpen, onClose, onAddUpdate }) {
       if (starGrowth) metadata.star_growth = starGrowth;
     }
 
-    onAddUpdate({
-      title,
-      category,
-      markdown_content: content,
-      tags: tagsArr,
-      source_agent: 'user',
-      metadata
-    });
+    savePending.current = true;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onAddUpdate({
+        title,
+        category,
+        markdown_content: content,
+        tags: tagsArr,
+        source_agent: 'user',
+        metadata
+      });
 
-    setTitle('');
-    setContent('');
-    setTags('');
-    setRepoUrl('');
-    setStarGrowth('');
-    onClose();
+      setTitle('');
+      setContent('');
+      setTags('');
+      setRepoUrl('');
+      setStarGrowth('');
+      onClose();
+    } catch {
+      setSaveError('Could not save the entry. Your draft is still here. If the connection dropped, refresh the feed before trying again.');
+    } finally {
+      savePending.current = false;
+      setSaving(false);
+    }
   };
 
   return (
@@ -51,13 +64,14 @@ export default function AddUpdateModal({ isOpen, onClose, onAddUpdate }) {
             <Sparkles className="w-4 h-4 text-emerald-400" />
             <h3 className="text-sm font-bold font-mono text-white">Create New Feed Entry</h3>
           </div>
-          <button onClick={onClose} className="p-1 rounded text-slate-400 hover:text-slate-200">
+          <button onClick={onClose} disabled={saving} aria-label="Close update form" className="p-1 rounded text-slate-400 hover:text-slate-200 disabled:opacity-50">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} aria-busy={saving} className="p-6">
+          <fieldset disabled={saving} className="space-y-4">
           <div className="space-y-1">
             <label className="text-xs font-mono text-slate-400">Title</label>
             <input
@@ -134,6 +148,7 @@ export default function AddUpdateModal({ isOpen, onClose, onAddUpdate }) {
             />
           </div>
 
+          {saveError && <p role="alert" className="text-sm text-amber-200">{saveError}</p>}
           <div className="pt-2 flex justify-end space-x-2">
             <button
               type="button"
@@ -146,9 +161,10 @@ export default function AddUpdateModal({ isOpen, onClose, onAddUpdate }) {
               type="submit"
               className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium shadow-md shadow-emerald-600/20 transition-all border border-emerald-400/30"
             >
-              Save Update
+              {saving ? 'Saving…' : 'Save Update'}
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>
