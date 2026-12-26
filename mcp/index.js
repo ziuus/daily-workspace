@@ -179,7 +179,13 @@ async function handleToolCall(id, params) {
       resultText = `Successfully registered task "${created.id}" bound to agent "${created.agent_type}".`;
     } else if (name === 'daily_trigger_task') {
       const runRes = await scheduler.runTask(args.task_id);
-      resultText = `Task "${args.task_id}" execution completed:\nStatus: ${runRes.success ? 'SUCCESS' : 'FAILED'}\nOutput:\n${runRes.output}`;
+      resultText = `Task "${args.task_id}" execution completed:\nStatus: ${runRes.success ? 'SUCCESS' : 'FAILED'}\nOutput:\n${runRes.output || runRes.error || 'No output.'}`;
+      if (!runRes.success) {
+        return sendJsonRpcResult(id, {
+          isError: true,
+          content: [{ type: 'text', text: resultText }]
+        });
+      }
     } else {
       return sendJsonRpcError(id, -32601, 'Tool not found', `Tool ${name} is not defined.`);
     }

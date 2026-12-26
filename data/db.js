@@ -191,6 +191,24 @@ function updateTask(id, fields = {}) {
   return getTaskById(id);
 }
 
+// Finish a run without overwriting a pause issued by another CLI process.
+// Evaluate the current status in the UPDATE itself to avoid a read/write race.
+function completeTaskExecution(id, { wasPaused, executionStatus, lastRunAt, lastOutput }) {
+  const db = getDb();
+  const stmt = db.prepare(`
+    UPDATE tasks SET
+      status = CASE
+        WHEN status = 'paused' OR (? = 1 AND status = 'running') THEN 'paused'
+        ELSE ?
+      END,
+      last_run_at = ?,
+      last_output = ?
+    WHERE id = ?
+  `);
+  stmt.run(wasPaused ? 1 : 0, executionStatus, lastRunAt, lastOutput, id);
+  return getTaskById(id);
+}
+
 function deleteTask(id) {
   const db = getDb();
   const stmt = db.prepare('DELETE FROM tasks WHERE id = ?');
@@ -275,6 +293,7 @@ module.exports = {
   getTaskById,
   addTask,
   updateTask,
+  completeTaskExecution,
   deleteTask,
   logTaskExecution,
   getTaskLogs,

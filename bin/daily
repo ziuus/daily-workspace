@@ -269,7 +269,11 @@ function handleTaskCommand(taskArgs) {
     const scheduler = require('../server/scheduler.js');
     scheduler.runTask(taskId).then((res) => {
       console.log(`\nExecution ${res.success ? 'SUCCESSFUL' : 'FAILED'} (${res.durationMs}ms)`);
-      console.log(`Output:\n${res.output}\n`);
+      console.log(`Output:\n${res.output || res.error || 'No output.'}\n`);
+      if (!res.success) process.exitCode = 1;
+    }).catch(err => {
+      console.error(`Task execution failed: ${err.message}`);
+      process.exitCode = 1;
     });
     return;
   }
@@ -282,6 +286,11 @@ function handleTaskCommand(taskArgs) {
     }
     const newStatus = sub === 'pause' ? 'paused' : 'active';
     const updated = db.updateTask(taskId, { status: newStatus });
+    if (!updated) {
+      console.error(`Task "${taskId}" not found.`);
+      process.exitCode = 1;
+      return;
+    }
     console.log(`✅ Task "${taskId}" status changed to: ${updated.status}`);
     return;
   }
