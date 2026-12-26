@@ -63,6 +63,8 @@
 npm install -g @ziuus/daily
 ```
 
+New databases start empty; feed entries and executable tasks must be added explicitly. Existing entries, tasks and logs are preserved on upgrade, including previously seeded records. The dashboard preview above is illustrative.
+
 ### Starting the Workspace Dashboard
 
 ```bash
