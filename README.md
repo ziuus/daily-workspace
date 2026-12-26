@@ -63,6 +63,10 @@
 npm install -g @ziuus/daily
 ```
 
+New databases start empty; feed entries and executable tasks must be added explicitly. Existing entries, tasks and logs are preserved on upgrade, including previously seeded records. The dashboard preview above is illustrative.
+
+A manual task trigger runs once; it does not resume a paused schedule. Use `daily task resume <id>` explicitly to enable scheduling again. Failed or missing manual tasks return a nonzero CLI exit status and an MCP tool error.
+
 ### Starting the Workspace Dashboard
 
 ```bash

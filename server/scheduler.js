@@ -7,7 +7,7 @@ function runTask(taskId) {
   return new Promise((resolve) => {
     const task = db.getTaskById(taskId);
     if (!task) {
-      return resolve({ success: false, error: `Task ${taskId} not found.` });
+      return resolve({ success: false, taskId, error: `Task ${taskId} not found.`, output: `Task ${taskId} not found.`, durationMs: 0 });
     }
 
     const nowIso = new Date().toISOString();
@@ -34,16 +34,20 @@ function runTask(taskId) {
     exec(commandToExec, { timeout: 45000 }, (error, stdout, stderr) => {
       const durationMs = Date.now() - startTime;
       const rawOutput = (stdout + '\n' + stderr).trim() || (error ? error.message : 'Execution completed with no output.');
-      const finalStatus = error ? 'error' : 'active';
-      const formattedOutput = `[${finalStatus.toUpperCase()}] (${durationMs}ms) ${rawOutput}`;
+      // A manual run is not a request to resume a paused schedule. A pause
+      // issued while the child is running must also survive completion.
+      // Respect an explicit resume during that run (current status 'active').
+      const formattedOutput = `[${error ? 'ERROR' : 'SUCCESS'}] (${durationMs}ms) ${rawOutput}`;
 
-      db.updateTask(taskId, {
-        status: finalStatus,
-        last_run_at: new Date().toISOString(),
-        last_output: formattedOutput
+      db.completeTaskExecution(taskId, {
+        wasPaused: task.status === 'paused',
+        executionStatus: error ? 'error' : 'active',
+        lastRunAt: new Date().toISOString(),
+        lastOutput: formattedOutput
       });
 
-      db.logTaskExecution(taskId, finalStatus === 'active' ? 'success' : 'failed', formattedOutput);
+      // Schedule state and execution outcome are different things.
+      db.logTaskExecution(taskId, error ? 'failed' : 'success', formattedOutput);
 
       resolve({
         success: !error,
