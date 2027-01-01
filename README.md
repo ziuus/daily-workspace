@@ -284,6 +284,7 @@ const updates = await client.callTool({ name: 'daily_get_updates', arguments: { 
 | `daily status` | Reports only local TCP reachability; process identity unverified. |
 | `daily list` | Prints formatted intelligence feed entries to the terminal. |
 | `daily list --category os_project` | Filters terminal output by category (`os_project`, `ai_tool`, `tech_news`, `custom`). |
+| `daily list --tag ai` | Filters terminal output by exact, case-sensitive tag (literal text, not wildcard matching). Can be combined with `--category` and `--limit`. |
 | `daily add [flags]` | Inserts a new markdown update entry directly from the CLI. |
 | `daily task list` | Displays an ASCII status table of all registered autonomous background tasks. |
 | `daily task trigger <id>` | Manually triggers immediate execution of task `<id>`. |
