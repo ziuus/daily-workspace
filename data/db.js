@@ -262,12 +262,17 @@ function getStats() {
 
 function formatUpdateRow(row) {
   const { created_at_utc, ...fields } = row;
+  const parsedTags = row.tags ? safeJsonParse(row.tags, []) : [];
+  // Old rows may contain valid JSON of the wrong shape. Expose only text
+  // members of an array so every consumer can safely render/join tags.
+  // Leave the original stored JSON and all other fields unchanged.
+  const tags = Array.isArray(parsedTags) ? parsedTags.filter(tag => typeof tag === 'string') : [];
   return {
     ...fields,
     // Explicit UTC prevents clients treating a zone-less SQLite timestamp as local.
     // Preserve unparseable legacy values instead of rewriting stored records.
     created_at: created_at_utc ?? row.created_at,
-    tags: row.tags ? safeJsonParse(row.tags, []) : [],
+    tags,
     metadata: row.metadata ? safeJsonParse(row.metadata, {}) : {}
   };
 }
