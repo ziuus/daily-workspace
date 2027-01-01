@@ -1,0 +1,387 @@
+{
+  "format": "daily-local-reads-benchmark-v1",
+  "source_commit": "36dac634baef4d6e18d70c4cc7262ad698082d51",
+  "source_blobs": {
+    "bin/daily.js": "a12531d4b7270b3a5c14e2ae51b0c313792cf299",
+    "data/db.js": "90cefed9aa7046513c504f8f92f3ce6fd096213b",
+    "server/index.js": "c638464738d518e85d6fe15e28a8f948dad4e0d6"
+  },
+  "started_utc": "2027-01-01T12:28:06.228919+00:00",
+  "completed_utc": "2027-01-01T12:28:15.759669+00:00",
+  "scope": "exact local CLI entrypoint and own task-disabled loopback viewer API; staged three-file source slice, not installed npm package, web/browser or task execution; fictional SQLite only",
+  "environment": {
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "logical_cpu_count": 9,
+    "affinity_cpu_count": 9,
+    "cgroup_cpu_max": null,
+    "cgroup_memory_max_bytes": null,
+    "node": "v24.24.0",
+    "node_sqlite": "3.54.1",
+    "python": "3.12.16",
+    "fixture_sqlite": "3.55.0"
+  },
+  "method": {
+    "clock": "perf_counter_ns; end before parsing",
+    "cli": "new process start through captured stdout/exit; three discarded warmups per command then alternating feed/task list",
+    "fresh_viewer": "new foreground process until announced task-disabled loopback address, first GET history, combined start to fully-read response; no OS cache flush",
+    "steady": "final own viewer, five discarded history requests then serial requests; new HTTP connection per request",
+    "p50": "median",
+    "p95": "nearest rank ceil(.95*n)",
+    "logical_integrity": "all synthetic rows hashed before/after; schema/WAL init may write metadata, not read-only SQLite mode"
+  },
+  "scenarios": {
+    "small": {
+      "fixture": {
+        "counts": {
+          "updates": 1000,
+          "tasks": 20,
+          "task_logs": 2400
+        },
+        "sqlite_file_bytes_before": 733184,
+        "logical_rows_sha256": "a100eade8df1e417dce120180fdd3cd9cd24c34124310e020f769f2a5de1cc07",
+        "logical_rows_unchanged": true,
+        "logs_per_task": 120
+      },
+      "outputs": {
+        "feed": {
+          "bytes": 6676,
+          "sha256": "24f86b21c8be5f16c945a4a8544961e14a8c1de65622ee3b5009ace6433c5554"
+        },
+        "task_table": {
+          "bytes": 2481,
+          "sha256": "fcdd49a23cae9d1a798ef02b54703096b0f5e734664c4fae8209a917d31e6830"
+        },
+        "history": {
+          "bytes": 11612,
+          "sha256": "4665bb35a1320f74aff6c0c9dbc8ec52ec2e8766fe14948abde8cf57504d0084"
+        }
+      },
+      "feed_list_cli": {
+        "n": 20,
+        "p50_ms": 71.695094,
+        "p95_ms": 98.403373,
+        "min_ms": 55.014998,
+        "max_ms": 112.283724,
+        "samples_ms": [
+          58.945198,
+          87.645908,
+          82.591766,
+          72.901167,
+          59.667785,
+          112.283724,
+          63.358483,
+          64.697139,
+          67.799208,
+          55.734153,
+          62.431718,
+          97.206427,
+          70.013702,
+          77.026077,
+          55.014998,
+          98.403373,
+          91.008747,
+          73.171581,
+          70.489021,
+          87.766025
+        ]
+      },
+      "task_list_cli": {
+        "n": 20,
+        "p50_ms": 65.751802,
+        "p95_ms": 106.567748,
+        "min_ms": 52.828536,
+        "max_ms": 119.545995,
+        "samples_ms": [
+          78.507253,
+          106.567748,
+          75.839124,
+          65.582872,
+          77.082912,
+          119.545995,
+          59.898813,
+          58.190407,
+          62.287525,
+          61.260729,
+          74.694035,
+          65.486881,
+          54.029044,
+          61.98327,
+          52.828536,
+          87.611997,
+          57.97976,
+          65.920732,
+          73.534639,
+          72.910752
+        ]
+      },
+      "fresh_viewer_startup": {
+        "n": 8,
+        "p50_ms": 46.488115,
+        "p95_ms": 57.598971,
+        "min_ms": 42.025587,
+        "max_ms": 57.598971,
+        "samples_ms": [
+          57.598971,
+          42.48513,
+          48.649169,
+          42.025587,
+          50.737708,
+          48.106436,
+          44.869793,
+          44.675204
+        ]
+      },
+      "fresh_viewer_first_history_get": {
+        "n": 8,
+        "p50_ms": 7.992141,
+        "p95_ms": 11.540081,
+        "min_ms": 6.969003,
+        "max_ms": 11.540081,
+        "samples_ms": [
+          11.540081,
+          6.994097,
+          8.053476,
+          7.094844,
+          8.930114,
+          8.77399,
+          6.969003,
+          7.930806
+        ]
+      },
+      "fresh_viewer_start_to_history": {
+        "n": 8,
+        "p50_ms": 54.659145,
+        "p95_ms": 69.144019,
+        "min_ms": 49.123897,
+        "max_ms": 69.144019,
+        "samples_ms": [
+          69.144019,
+          49.484806,
+          56.706962,
+          49.123897,
+          59.671548,
+          56.885403,
+          51.844144,
+          52.611328
+        ]
+      },
+      "steady_history_get": {
+        "n": 30,
+        "p50_ms": 0.806816,
+        "p95_ms": 1.359102,
+        "min_ms": 0.519154,
+        "max_ms": 1.606762,
+        "samples_ms": [
+          1.060091,
+          1.174643,
+          1.359102,
+          1.606762,
+          0.716933,
+          0.79834,
+          0.815291,
+          0.519154,
+          0.921902,
+          0.777865,
+          0.967607,
+          0.770784,
+          1.238675,
+          0.856634,
+          0.896144,
+          0.918027,
+          0.605694,
+          0.876353,
+          0.69573,
+          0.757784,
+          0.72803,
+          0.746677,
+          0.65559,
+          0.673006,
+          0.674829,
+          0.62267,
+          0.612955,
+          0.902673,
+          1.177418,
+          0.952198
+        ]
+      }
+    },
+    "large": {
+      "fixture": {
+        "counts": {
+          "updates": 10000,
+          "tasks": 50,
+          "task_logs": 20000
+        },
+        "sqlite_file_bytes_before": 6365184,
+        "logical_rows_sha256": "cb242fe87a3e8cf55ade36282039719649ec10b9cebb080c0123c2c56d58b877",
+        "logical_rows_unchanged": true,
+        "logs_per_task": 400
+      },
+      "outputs": {
+        "feed": {
+          "bytes": 6766,
+          "sha256": "1b713278df4248ddf1e19ed7b4b5f206a1d1769432cde84978c22484cc941394"
+        },
+        "task_table": {
+          "bytes": 5811,
+          "sha256": "cf43621827866d1aece5d045e68cea5476a1ef18cb4da6fd92467092f374ff1d"
+        },
+        "history": {
+          "bytes": 11641,
+          "sha256": "bb3e8df97fabab26d14ed52da92e9855caa0597b6126ab5429e5f71533563774"
+        }
+      },
+      "feed_list_cli": {
+        "n": 20,
+        "p50_ms": 95.641425,
+        "p95_ms": 116.838881,
+        "min_ms": 71.739017,
+        "max_ms": 172.893546,
+        "samples_ms": [
+          94.457219,
+          82.252885,
+          73.168801,
+          71.739017,
+          85.80267,
+          93.927484,
+          109.3504,
+          110.965949,
+          80.881919,
+          111.819268,
+          101.291429,
+          88.196129,
+          172.893546,
+          101.934451,
+          91.020568,
+          116.838881,
+          96.825631,
+          94.170957,
+          106.175874,
+          111.241744
+        ]
+      },
+      "task_list_cli": {
+        "n": 20,
+        "p50_ms": 74.197275,
+        "p95_ms": 119.490835,
+        "min_ms": 64.666171,
+        "max_ms": 123.74066,
+        "samples_ms": [
+          74.154615,
+          72.901523,
+          74.821197,
+          69.19762,
+          77.790006,
+          65.596527,
+          70.188617,
+          64.666171,
+          73.405754,
+          70.791667,
+          123.74066,
+          74.239934,
+          72.015419,
+          93.632213,
+          83.307043,
+          81.514586,
+          74.064106,
+          75.05321,
+          88.604592,
+          119.490835
+        ]
+      },
+      "fresh_viewer_startup": {
+        "n": 8,
+        "p50_ms": 53.569798,
+        "p95_ms": 97.918594,
+        "min_ms": 43.671365,
+        "max_ms": 97.918594,
+        "samples_ms": [
+          55.815076,
+          66.235872,
+          49.081965,
+          43.671365,
+          51.32452,
+          81.630568,
+          97.918594,
+          46.726147
+        ]
+      },
+      "fresh_viewer_first_history_get": {
+        "n": 8,
+        "p50_ms": 15.328381,
+        "p95_ms": 29.423554,
+        "min_ms": 11.622169,
+        "max_ms": 29.423554,
+        "samples_ms": [
+          14.264078,
+          25.566821,
+          16.392683,
+          13.710964,
+          11.622169,
+          29.423554,
+          24.341791,
+          12.757394
+        ]
+      },
+      "fresh_viewer_start_to_history": {
+        "n": 8,
+        "p50_ms": 67.780467,
+        "p95_ms": 122.264551,
+        "min_ms": 57.385894,
+        "max_ms": 122.264551,
+        "samples_ms": [
+          70.08279,
+          91.80731,
+          65.478143,
+          57.385894,
+          62.950716,
+          111.058479,
+          122.264551,
+          59.488618
+        ]
+      },
+      "steady_history_get": {
+        "n": 30,
+        "p50_ms": 3.149596,
+        "p95_ms": 5.275847,
+        "min_ms": 2.029915,
+        "max_ms": 5.620131,
+        "samples_ms": [
+          4.481633,
+          3.931627,
+          5.033491,
+          5.02052,
+          3.963265,
+          5.015333,
+          4.660367,
+          4.129906,
+          5.620131,
+          3.180413,
+          5.275847,
+          3.940365,
+          3.507015,
+          3.941072,
+          2.906739,
+          2.957622,
+          2.28817,
+          2.564722,
+          2.647022,
+          3.270674,
+          2.852358,
+          2.76859,
+          2.463259,
+          2.029915,
+          2.879758,
+          2.765977,
+          3.118779,
+          2.500586,
+          2.21175,
+          2.431532
+        ]
+      }
+    }
+  },
+  "actual_task_execution": 0,
+  "limits": "wall-clock only; no real user workspace, production package, viewer layout, service/provider, process dispatch, throughput, CPU/memory or cold OS cache claim"
+}
