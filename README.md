@@ -47,6 +47,10 @@ are disabled in the browser, even for records saved with an active status.
 npm install -g @ziuus/daily
 ```
 
+New databases start empty. Add feed entries explicitly; existing feed entries, saved tasks and logs (including previously seeded entries) are preserved on upgrade. An empty feed stays empty after reopening.
+
+Feed reads return valid timestamps as ISO 8601 UTC (for example, `2026-12-26T05:00:00.000Z`) and order by actual instants, newest first, with descending entry ID for ties. The local data query accepts an inclusive ISO timestamp with `Z` or a numeric UTC offset for `since`. Existing stored timestamps are not rewritten; unparseable legacy timestamps remain in unfiltered reads and sort after valid timestamps.
+
 ### Starting the Workspace Dashboard
 
 **Safe local viewer default:** the dashboard binds only to IPv4 loopback
