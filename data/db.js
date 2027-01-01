@@ -96,8 +96,17 @@ function getUpdates({ since, category, search, limit = 50, offset = 0, tag, read
     params.push(query, query, query);
   }
   if (tag) {
-    sql += ' AND tags LIKE ?';
-    params.push(`"%${tag}"%`);
+    // Tags are a JSON array. Search complete text members, not serialized
+    // substrings or LIKE patterns, and tolerate older malformed values.
+    sql += ` AND EXISTS (
+      SELECT 1 FROM json_each(
+        CASE WHEN json_valid(tags) THEN
+          CASE WHEN json_type(tags) = 'array' THEN tags ELSE '[]' END
+        ELSE '[]' END
+      ) AS tag_value
+      WHERE tag_value.type = 'text' AND tag_value.value COLLATE BINARY = ?
+    )`;
+    params.push(String(tag));
   }
 
   // Stable ordering even when several updates land in one second.

@@ -158,8 +158,13 @@ function handleList(cmdArgs) {
   const params = parseFlags(cmdArgs);
   const limit = params.limit ? parseInt(params.limit, 10) : 10;
   const category = params.category || params.c;
+  if (Object.hasOwn(params, 'tag') && (typeof params.tag !== 'string' || !params.tag.trim())) {
+    console.error('daily list --tag requires a non-empty tag value.');
+    process.exitCode = 1;
+    return;
+  }
 
-  const updates = data().getUpdates({ category, limit });
+  const updates = data().getUpdates({ category, limit, tag: params.tag });
 
   console.log(`\n=== DAILY INTELLIGENCE FEED (${updates.length} entries) ===\n`);
   if (updates.length === 0) {
@@ -297,6 +302,7 @@ USAGE:
   daily stop/restart         Disabled; stop the exact terminal with Ctrl+C
   daily status               Report loopback port reachability, identity unverified
   daily list                 Print recent feed updates to terminal
+  daily list --tag <tag>     Filter by exact, case-sensitive tag
   daily add [flags]          Add a new update entry via CLI
   daily task list            Display autonomous tasks table
   daily task trigger <id>    Manually trigger execution of task <id>
