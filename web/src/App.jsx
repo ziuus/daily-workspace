@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Header from './components/Header.jsx';
 import LeftSidebar from './components/LeftSidebar.jsx';
 import ReadingCanvas from './components/ReadingCanvas.jsx';
@@ -6,9 +6,9 @@ import RightSidebar from './components/RightSidebar.jsx';
 import TaskManagementView from './components/TaskManagementView.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import AddUpdateModal from './components/AddUpdateModal.jsx';
-import AddTaskModal from './components/AddTaskModal.jsx';
 import TaskLogsModal from './components/TaskLogsModal.jsx';
 import DateNavigator from './components/DateNavigator.jsx';
+import { readUpdateReceipt, requireDeletedUpdate } from './feedReceipt.js';
 
 const PAGE_SIZE = 50;
 
@@ -17,6 +17,8 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [stats, setStats] = useState(null);
   const [selectedUpdate, setSelectedUpdate] = useState(null);
+  const [feedActionError, setFeedActionError] = useState('');
+  const pendingEntryWrites = useRef(new Set());
 
   const [activeTab, setActiveTab] = useState('all');
   const [filterRead, setFilterRead] = useState('all');
@@ -29,7 +31,6 @@ export default function App() {
   // Modals
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAddUpdateOpen, setIsAddUpdateOpen] = useState(false);
-  const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
   const [activeLogTask, setActiveLogTask] = useState(null);
 
   // Mobile state
@@ -102,107 +103,55 @@ export default function App() {
   };
 
   const handleToggleRead = async (id, newReadStatus) => {
+    if (pendingEntryWrites.current.has(id)) return;
+    pendingEntryWrites.current.add(id);
+    setFeedActionError('');
     try {
       const res = await fetch(`/api/updates/${id}/read`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ read_status: newReadStatus })
       });
-      const updated = await res.json();
+      const updated = await readUpdateReceipt(res, { id, readStatus: newReadStatus });
       setUpdates(prev => prev.map(u => u.id === id ? updated : u));
-      if (selectedUpdate && selectedUpdate.id === id) {
-        setSelectedUpdate(updated);
-      }
+      setSelectedUpdate(prev => prev?.id === id ? updated : prev);
       fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setFeedActionError('Could not change read status. Refresh the feed to check the saved status.');
+    } finally {
+      pendingEntryWrites.current.delete(id);
     }
   };
 
   const handleDeleteUpdate = async (id) => {
+    if (pendingEntryWrites.current.has(id)) return;
+    pendingEntryWrites.current.add(id);
+    setFeedActionError('');
     try {
-      await fetch(`/api/updates/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/updates/${id}`, { method: 'DELETE' });
+      await requireDeletedUpdate(res);
       setUpdates(prev => prev.filter(u => u.id !== id));
-      if (selectedUpdate && selectedUpdate.id === id) {
-        const remaining = updates.filter(u => u.id !== id);
-        setSelectedUpdate(remaining.length > 0 ? remaining[0] : null);
-      }
+      const next = updates.find(u => u.id !== id) ?? null;
+      setSelectedUpdate(prev => prev?.id === id ? next : prev);
       fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setFeedActionError('Could not delete the entry. Refresh the feed to check whether it is still saved.');
+    } finally {
+      pendingEntryWrites.current.delete(id);
     }
   };
 
   const handleAddUpdate = async (updateData) => {
-    try {
-      const res = await fetch('/api/updates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updateData)
-      });
-      const created = await res.json();
-      setUpdates(prev => [created, ...prev]);
-      setSelectedUpdate(created);
-      fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleTriggerTask = async (taskId) => {
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'running' } : t));
-    try {
-      const res = await fetch(`/api/tasks/${taskId}/trigger`, { method: 'POST' });
-      const result = await res.json();
-      fetchData();
-    } catch (e) {
-      console.error(e);
-      fetchData();
-    }
-  };
-
-  const handleToggleTaskPause = async (taskId, newStatus) => {
-    try {
-      const res = await fetch(`/api/tasks/${taskId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
-      });
-      const updated = await res.json();
-      setTasks(prev => prev.map(t => t.id === taskId ? updated : t));
-      fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleAddTask = async (taskData) => {
-    try {
-      const res = await fetch('/api/tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(taskData)
-      });
-      const created = await res.json();
-      setTasks(prev => [...prev, created]);
-      fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleDeleteTask = async (taskId) => {
-    try {
-      await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
-      setTasks(prev => prev.filter(t => t.id !== taskId));
-      fetchStatsOnly();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleRunWatchdog = async () => {
-    handleTriggerTask('system-watchdog');
+    setFeedActionError('');
+    const res = await fetch('/api/updates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updateData)
+    });
+    const created = await readUpdateReceipt(res);
+    setUpdates(prev => [created, ...prev]);
+    setSelectedUpdate(created);
+    fetchStatsOnly();
   };
 
   const fetchStatsOnly = async () => {
@@ -346,14 +295,18 @@ export default function App() {
         setActiveTab={setActiveTab}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenAddUpdate={() => setIsAddUpdateOpen(true)}
-        onOpenAddTask={() => setIsAddTaskOpen(true)}
-        onRunWatchdog={handleRunWatchdog}
-        onRefresh={fetchData}
+        onRefresh={() => { setFeedActionError(''); fetchData(); }}
         unreadCount={unreadCount}
         isRefreshing={isLoading}
         onOpenMobileMenu={handleMobileMenuOpen}
         isMobileMenuOpen={isMobileSidebarOpen}
       />
+
+      {feedActionError && (
+        <p role="alert" className="shrink-0 border-b border-amber-500/30 bg-amber-900/20 px-4 py-2 text-sm text-amber-100">
+          {feedActionError}
+        </p>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden relative">
@@ -385,14 +338,10 @@ export default function App() {
         {/* Center - Reading Canvas */}
         <main className="flex-1 min-w-0 relative">
           {activeTab === 'tasks' ? (
-            /* Autonomous Tasks Full Management Tab */
+            /* Read-only task history */
             <TaskManagementView
               tasks={tasks}
-              onTriggerTask={handleTriggerTask}
-              onToggleTaskPause={handleToggleTaskPause}
-              onDeleteTask={handleDeleteTask}
               onViewLogs={(t) => setActiveLogTask(t)}
-              onOpenAddTask={() => setIsAddTaskOpen(true)}
             />
           ) : (
             /* Feed & Intelligence Canvas */
@@ -410,10 +359,7 @@ export default function App() {
           <RightSidebar
             stats={stats}
             tasks={tasks}
-            onTriggerTask={handleTriggerTask}
-            onToggleTaskPause={handleToggleTaskPause}
             onViewLogs={(t) => setActiveLogTask(t)}
-            onOpenAddTask={() => setIsAddTaskOpen(true)}
           />
         </aside>
 
@@ -439,12 +385,6 @@ export default function App() {
         isOpen={isAddUpdateOpen}
         onClose={() => setIsAddUpdateOpen(false)}
         onAddUpdate={handleAddUpdate}
-      />
-
-      <AddTaskModal
-        isOpen={isAddTaskOpen}
-        onClose={() => setIsAddTaskOpen(false)}
-        onAddTask={handleAddTask}
       />
 
       <TaskLogsModal

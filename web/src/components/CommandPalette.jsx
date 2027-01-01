@@ -89,10 +89,10 @@ export default function CommandPalette({ isOpen, onClose, updates, tasks, onSele
             </div>
           </div>
 
-          {/* Autonomous Tasks */}
+          {/* Saved Tasks */}
           <div className="pt-3">
             <span className="text-[10px] font-bold font-mono tracking-wider text-slate-500 uppercase px-2 mb-2 block">
-              Autonomous Tasks ({filteredTasks.length})
+              Saved Tasks ({filteredTasks.length})
             </span>
             <div className="space-y-1">
               {filteredTasks.length === 0 ? (

@@ -1,50 +1,69 @@
 const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
-const url = require('node:url');
 
 const db = require('../data/db.js');
-const scheduler = require('./scheduler.js');
 
 const PORT = process.env.DAILY_PORT || 3456;
 const WEB_DIST = path.join(__dirname, '..', 'web', 'dist');
 
+const HOST = '127.0.0.1';
+
+function localRequest(req, server) {
+  // Loopback is a trusted-local boundary, not user authentication. Reject
+  // browser cross-origin requests and rebinding hostnames before any DB IO.
+  if (req.socket.remoteAddress !== HOST) return false;
+  const address = server.address();
+  if (!address || typeof address !== 'object') return false;
+  const allowedHosts = [HOST + ':' + address.port, 'localhost:' + address.port];
+  if (address.port === 80) allowedHosts.push(HOST, 'localhost');
+  if (!allowedHosts.includes(req.headers.host)) return false;
+  const origin = req.headers.origin;
+  if (origin !== undefined && origin !== 'http://' + req.headers.host) return false;
+  if (req.headers['sec-fetch-site'] === 'cross-site') return false;
+  return true;
+}
+
+function deny(res, message) {
+  res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify({ error: message }));
+}
+
 function startServer(port = PORT) {
-  // Start autonomous task scheduler
-  scheduler.startScheduler();
-
+  if (!((typeof port === 'number' && Number.isInteger(port)) ||
+        (typeof port === 'string' && /^[0-9]{1,5}$/.test(port))) ||
+      Number(port) < 0 || Number(port) > 65535) throw new Error('DAILY_PORT must be an integer 0..65535.');
+  // The local web portal is not an authorization surface for arbitrary
+  // commands or automatic persisted jobs. Do not start the scheduler here.
   const server = http.createServer(async (req, res) => {
-    // Enable CORS
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-
+    if (!localRequest(req, server)) return deny(res, 'Local same-origin access required.');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (req.method === 'OPTIONS') {
-      res.writeHead(204);
+      res.writeHead(405);
       return res.end();
     }
 
-    const parsedUrl = url.parse(req.url, true);
-    const pathname = parsedUrl.pathname;
-    const query = parsedUrl.query;
-
     try {
-      // REST API Routes
+      // Only origin-form requests; no external absolute URL or ambiguous path.
+      if (typeof req.url !== 'string' || !req.url.startsWith('/') || req.url.startsWith('//') ||
+          req.url.includes('\\')) return deny(res, 'Invalid local request path.');
+      const separator = req.url.indexOf('?');
+      const pathname = separator === -1 ? req.url : req.url.slice(0, separator);
+      const query = Object.fromEntries(new URLSearchParams(separator === -1 ? '' : req.url.slice(separator + 1)));
       if (pathname.startsWith('/api/')) {
-        return handleApiRequest(req, res, pathname, query);
+        return await handleApiRequest(req, res, pathname, query);
       }
-
-      // Serve Static Web Frontend
       serveStaticWeb(req, res, pathname);
     } catch (err) {
       console.error('[API SERVER ERROR]', err);
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: err.message }));
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Daily request failed.' }));
     }
   });
 
-  server.listen(port, () => {
-    console.log(`[DAILY SERVER] Running at http://localhost:${port}`);
+  server.listen(Number(port), HOST, () => {
+    console.log(`[DAILY SERVER] Running at http://${HOST}:${server.address().port} (task execution disabled)`);
   });
 
   return server;
@@ -53,9 +72,13 @@ function startServer(port = PORT) {
 async function handleApiRequest(req, res, pathname, query) {
   res.setHeader('Content-Type', 'application/json');
 
+  if ((pathname === '/api/tasks' || pathname.startsWith('/api/tasks/')) && req.method !== 'GET') {
+    return deny(res, 'Local dashboard task execution and editing are disabled; use an explicitly trusted local workflow.');
+  }
   // GET /api/stats
   if (req.method === 'GET' && pathname === '/api/stats') {
     const stats = db.getStats();
+    stats.system = { ...(stats.system || {}), task_execution_enabled: false };
     res.writeHead(200);
     return res.end(JSON.stringify(stats));
   }
@@ -135,34 +158,6 @@ async function handleApiRequest(req, res, pathname, query) {
     return res.end(JSON.stringify(task));
   }
 
-  // POST /api/tasks
-  if (req.method === 'POST' && pathname === '/api/tasks') {
-    const body = await parseJsonBody(req);
-    if (!body.id || !body.name || !body.command_or_prompt || !body.schedule) {
-      res.writeHead(400);
-      return res.end(JSON.stringify({ error: 'Missing required fields: id, name, command_or_prompt, schedule' }));
-    }
-    const created = db.addTask(body);
-    res.writeHead(201);
-    return res.end(JSON.stringify(created));
-  }
-
-  // PATCH /api/tasks/:id
-  if (req.method === 'PATCH' && taskMatch) {
-    const body = await parseJsonBody(req);
-    const updated = db.updateTask(taskMatch[1], body);
-    res.writeHead(200);
-    return res.end(JSON.stringify(updated));
-  }
-
-  // POST /api/tasks/:id/trigger
-  const triggerMatch = pathname.match(/^\/api\/tasks\/([a-zA-Z0-9_-]+)\/trigger$/);
-  if (req.method === 'POST' && triggerMatch) {
-    const result = await scheduler.runTask(triggerMatch[1]);
-    res.writeHead(200);
-    return res.end(JSON.stringify(result));
-  }
-
   // GET /api/tasks/:id/logs
   const logsMatch = pathname.match(/^\/api\/tasks\/([a-zA-Z0-9_-]+)\/logs$/);
   if (req.method === 'GET' && logsMatch) {
@@ -171,19 +166,17 @@ async function handleApiRequest(req, res, pathname, query) {
     return res.end(JSON.stringify(logs));
   }
 
-  // DELETE /api/tasks/:id
-  if (req.method === 'DELETE' && taskMatch) {
-    const deleted = db.deleteTask(taskMatch[1]);
-    res.writeHead(200);
-    return res.end(JSON.stringify({ success: deleted }));
-  }
-
   res.writeHead(404);
   res.end(JSON.stringify({ error: 'Endpoint not found' }));
 }
 
 function serveStaticWeb(req, res, pathname) {
-  let filePath = path.join(WEB_DIST, pathname === '/' ? 'index.html' : pathname);
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405);
+    return res.end();
+  }
+  let filePath = path.resolve(WEB_DIST, '.' + (pathname === '/' ? '/index.html' : pathname));
+  if (!filePath.startsWith(WEB_DIST + path.sep)) return deny(res, 'Invalid static path.');
 
   // Fallback to index.html for SPA client-side routing if file doesn't exist
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
@@ -195,6 +188,9 @@ function serveStaticWeb(req, res, pathname) {
     return res.end('Daily Web Interface not built yet. Run build step or start dev server.');
   }
 
+  const realRoot = fs.realpathSync(WEB_DIST);
+  filePath = fs.realpathSync(filePath);
+  if (!filePath.startsWith(realRoot + path.sep)) return deny(res, 'Invalid static path.');
   const ext = path.extname(filePath).toLowerCase();
   const mimeTypes = {
     '.html': 'text/html',
@@ -210,6 +206,7 @@ function serveStaticWeb(req, res, pathname) {
 
   const contentType = mimeTypes[ext] || 'application/octet-stream';
   res.writeHead(200, { 'Content-Type': contentType });
+  if (req.method === 'HEAD') return res.end();
   fs.createReadStream(filePath).pipe(res);
 }
 
