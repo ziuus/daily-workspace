@@ -5,12 +5,14 @@
 
 *A developer-first, high-density workspace that acts as the single central bridge linking all your AI agents (OpenCode, Hermes, Claude, Cursor, Antigravity, Windsurf) into one unified intelligence feed, theme studio, and task hub.*
 
-[![npm version](https://img.shields.io/npm/v/@ziuus/daily.svg?color=10B981&style=for-the-badge)](https://www.npmjs.com/package/@ziuus/daily)
+[![Registry version](https://img.shields.io/npm/v/@ziuus/daily.svg?color=10B981&style=for-the-badge)](https://www.npmjs.com/package/@ziuus/daily)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8.svg?style=for-the-badge)](LICENSE)
-[![MCP Server](https://img.shields.io/badge/MCP-Stdio%20Ready-A855F7.svg?style=for-the-badge)](mcp/index.js)
+[![Legacy MCP](https://img.shields.io/badge/MCP-Legacy%20interface-A855F7.svg?style=for-the-badge)](mcp/index.js)
 [![Node.js](https://img.shields.io/badge/Node.js-v22+-green.svg?style=for-the-badge)](https://nodejs.org)
 
 </div>
+
+> **Development source, not a new package release.** Read [release status](#release-status-published-history-and-current-source-differ) before installing or evaluating the viewer.
 
 > Building this in the open — if it saves you time, a star helps others find it.
 > Found a bug, or have an idea? [Open an issue](https://github.com/ziuus/daily-workspace/issues).
@@ -33,7 +35,7 @@ are disabled in the browser, even for records saved with an active status.
 * **🎨 22-Theme Studio & Dynamic Workspace Engine**: 22 hand-curated color presets (11 Light / 11 Dark) that transform 100% of the workspace interface (headers, sidebars, badges, buttons, dots, and surfaces).
 * **☀️/🌙 Paired Light & Dark Mode Toggling**: The Sun/Moon header button smoothly toggles between paired Light and Dark versions of your active theme family (e.g. *Rose Quartz* ↔ *Velvet Crimson Rose*).
 * **Task history**: Inspect saved statuses, schedules and previous logs without running or changing tasks in the viewer.
-* **🔌 Built-in MCP Server (`daily-mcp`)**: Native Stdio Model Context Protocol integration enabling AI agents to push markdown updates, read feed entries, and trigger tasks on demand.
+* **Legacy MCP integration**: Stdio feed and task tools remain in the source. They are separate from the foreground viewer's no-task-execution boundary and are not covered by its validation.
 * **✍️ Rich GFM Markdown Renderer**: Built-in renderer with code syntax highlighting, copy-to-clipboard buttons, formatted tables, task checklists, and GFM callout blocks (`[!NOTE]`, `[!TIP]`, `[!WARNING]`).
 * **📦 Zero-Dependency SQLite Storage**: Powered by Node.js native `node:sqlite` for high-performance WAL-mode storage in `~/.daily/data/daily.db`.
 
@@ -41,19 +43,23 @@ are disabled in the browser, even for records saved with an active status.
 
 ## 🚀 Installation & Quick Start
 
-### Global Installation via `npm`
+### Release status: published history and current source differ
 
-```bash
-npm install -g @ziuus/daily
-```
+> **Do not use an unversioned npm install to obtain the viewer described below.** The latest verified GitHub release is [v1.2.9, published October 20, 2026](https://github.com/ziuus/daily-workspace/releases/tag/v1.2.9) (tag commit [`fc8e08a`](https://github.com/ziuus/daily-workspace/commit/fc8e08a8603ba18e55b655f61ea752ebc975a6e2)). Its [tagged documentation](https://github.com/ziuus/daily-workspace/blob/v1.2.9/README.md) describes the older background daemon, foreground scheduler and task-trigger interfaces. The development manifest on `main` still reports version `1.2.9`, but the source behavior has changed. Matching version strings do not establish matching source or runtime behavior.
 
-New databases start empty. Add feed entries explicitly; existing feed entries, saved tasks and logs (including previously seeded entries) are preserved on upgrade. An empty feed stays empty after reopening.
+The historical release is **not** covered by the current-source viewer's no-task-execution validation. The current npm registry dist-tag has not been independently verified, and no newer distribution has been verified. The instructions below describe reviewed current source only, not the package that an unpinned registry install would retrieve. A distinct-version distribution, clean package contents, fresh install and migration checks are still required before publishing a newer release.
+
+Keep original workspace data and settings separate from evaluation. Use only a fresh temporary workspace with fictional data when checking current-source behavior. Do not import existing jobs or start a legacy daemon to test migration. Preserve an independent backup and verify version-specific behavior before any real-data upgrade; reinstalling the older package is not a verified safe rollback.
+
+For the current source, new databases start empty. Add feed entries explicitly. Offline fictional-data tests preserve existing feed entries, saved tasks and logs (including previously seeded entries) and keep an empty feed empty on reopening. These tests do not establish a safe upgrade of a real workspace.
 
 Feed reads return valid timestamps as ISO 8601 UTC (for example, `2026-12-26T05:00:00.000Z`) and order by actual instants, newest first, with descending entry ID for ties. The local data query accepts an inclusive ISO timestamp with `Z` or a numeric UTC offset for `since`. Existing stored timestamps are not rewritten; unparseable legacy timestamps remain in unfiltered reads and sort after valid timestamps.
 
-### Starting the Workspace Dashboard
+### Starting the Workspace Dashboard (current source only)
 
-**Safe local viewer default:** the dashboard binds only to IPv4 loopback
+The following lifecycle describes the reviewed development source. It is not a registry installation walkthrough; do not apply it to an unverified existing installation.
+
+**Foreground local viewer:** the dashboard binds only to IPv4 loopback
 (`http://127.0.0.1:3456`), rejects foreign Host/Origin/peer requests and does
 not start any persisted commands or background scheduler. Feed reading and
 local feed editing remain available; task records and logs are view-only
@@ -85,195 +91,15 @@ future background supervisor requires independently verified ownership. The old 
 watchdog/scan actions refuse rather than silently executing real scripts.
 ---
 
-## 🤖 MCP Server Agent Configurations
+## Legacy MCP and task interfaces (outside the viewer boundary)
 
-Different agents use different configuration formats (YAML, JSON, CLI flags, or custom keys). Daily supports all standard Stdio MCP parameters (`npx -y @ziuus/daily mcp`).
-
-Below are the exact setup snippets for each agent framework:
-
-### 1. OpenCode Agent
-Add to `~/.opencode/mcp.json` or run `opencode mcp add`:
-
-```json
-{
-  "mcpServers": {
-    "daily": {
-      "command": "npx",
-      "args": ["-y", "@ziuus/daily", "mcp"]
-    }
-  }
-}
-```
-Or via OpenCode CLI:
-```bash
-opencode mcp add daily -- npx -y @ziuus/daily mcp
-```
-
-### 2. Hermes Agent *(YAML Format)*
-Add to `~/.hermes/config.yaml`:
-
-```yaml
-mcp_servers:
-  daily:
-    command: "npx"
-    args:
-      - "-y"
-      - "@ziuus/daily"
-      - "mcp"
-```
-
-### 3. Claude Desktop *(JSON Format)*
-Add to `claude_desktop_config.json`:
-* macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-* Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-* Linux: `~/.config/Claude/claude_desktop_config.json`
-
-```json
-{
-  "mcpServers": {
-    "daily": {
-      "command": "npx",
-      "args": ["-y", "@ziuus/daily", "mcp"]
-    }
-  }
-}
-```
-
-### 4. Cursor IDE
-Go to **Cursor Settings** -> **Features** -> **MCP**, or add to `.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "daily": {
-      "command": "npx",
-      "args": ["-y", "@ziuus/daily", "mcp"]
-    }
-  }
-}
-```
-
-### 5. Antigravity / Gemini CLI
-Add to `~/.gemini/antigravity-cli/mcp/daily/daily.json`:
-
-```json
-{
-  "name": "daily",
-  "command": "npx",
-  "args": ["-y", "@ziuus/daily", "mcp"]
-}
-```
-
-### 6. Windsurf / Codeium Cascade
-Add to `~/.codeium/windsurf/mcp_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "daily": {
-      "command": "npx",
-      "args": ["-y", "@ziuus/daily", "mcp"]
-    }
-  }
-}
-```
-
-### 7. Roo Code / Cline (VS Code)
-Add to `cline_mcp_settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "daily": {
-      "command": "npx",
-      "args": ["-y", "@ziuus/daily", "mcp"]
-    }
-  }
-}
-```
-
-### 8. Goose CLI *(Terminal Command)*
-Run in terminal:
-
-```bash
-goose mcp add daily -- npx -y @ziuus/daily mcp
-```
-
-### 9. Continue.dev *(Custom Key Format)*
-Add to `~/.continue/config.json`:
-
-```json
-{
-  "experimental": {
-    "modelContextProtocol": [
-      {
-        "name": "daily",
-        "command": "npx",
-        "args": ["-y", "@ziuus/daily", "mcp"]
-      }
-    ]
-  }
-}
-```
-
-### 10. Zed Editor *(Custom Key Format)*
-Add to `~/.config/zed/settings.json`:
-
-```json
-{
-  "context_servers": {
-    "daily": {
-      "command": "npx",
-      "args": ["-y", "@ziuus/daily", "mcp"]
-    }
-  }
-}
-```
-
-### 11. Python Frameworks (LangChain / LlamaIndex / CrewAI)
-
-```python
-import asyncio
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
-
-async def main():
-    server_params = StdioServerParameters(command="npx", args=["-y", "@ziuus/daily", "mcp"])
-    async with stdio_client(server_params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            updates = await session.call_tool("daily_get_updates", {"limit": 5})
-            print(updates)
-
-asyncio.run(main())
-```
-
-### 12. Node.js / TypeScript SDK
-
-```typescript
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-
-const transport = new StdioClientTransport({ command: 'npx', args: ['-y', '@ziuus/daily', 'mcp'] });
-const client = new Client({ name: 'custom-agent', version: '1.0.0' }, { capabilities: {} });
-await client.connect(transport);
-const updates = await client.callTool({ name: 'daily_get_updates', arguments: { limit: 5 } });
-```
+The source includes a separate local stdio MCP implementation and CLI task-management code. Those interfaces can register, modify or trigger persisted tasks, and have not been certified safe for autonomous task restoration. The viewer's disabled scheduler and disabled HTTP task mutation **do not** disable the legacy CLI/MCP execution paths. Runnable agent configuration snippets are intentionally omitted while a separately reviewed, versioned distribution and trusted-operator boundary are pending.
 
 ---
 
-## 🛠️ Exposed MCP Tools Reference
+## 💻 Local viewer and feed CLI Commands (current source only)
 
-| Tool Name | Parameters | Description |
-| :--- | :--- | :--- |
-| `daily_add_update` | `title`, `category`, `markdown_content`, `tags`, `metadata` | Push a new markdown intelligence entry to the workspace feed. |
-| `daily_get_updates` | `since`, `category`, `limit`, `read_status` | Fetch recorded updates between a given timestamp and now. |
-| `daily_list_tasks` | `status_filter` | List all registered autonomous background tasks and status. |
-| `daily_trigger_task` | `task_id` | Manually trigger immediate execution of a task. |
-
----
-
-## 💻 Command Line Interface (CLI) Commands
+These entries describe the current development source, not the historical v1.2.9 package. Feed editing commands write local feed data; they are distinct from the task interfaces described above.
 
 | Command | Description |
 | :--- | :--- |
@@ -286,13 +112,7 @@ const updates = await client.callTool({ name: 'daily_get_updates', arguments: { 
 | `daily list --category os_project` | Filters terminal output by category (`os_project`, `ai_tool`, `tech_news`, `custom`). |
 | `daily list --tag ai` | Filters terminal output by exact, case-sensitive tag (literal text, not wildcard matching). Can be combined with `--category` and `--limit`. |
 | `daily add [flags]` | Inserts a new markdown update entry directly from the CLI. |
-| `daily task list` | Displays an ASCII status table of all registered autonomous background tasks. |
-| `daily task trigger <id>` | Manually triggers immediate execution of task `<id>`. |
-| `daily task pause <id>` | Pauses automatic cron execution for task `<id>`. |
-| `daily task resume <id>` | Resumes automatic cron execution for task `<id>`. |
-| `daily task add [flags]` | Registers a new autonomous cron script. |
 | `daily serve` | Runs the loopback local dashboard in foreground; task execution disabled. |
-| `daily mcp` | Launches the Stdio MCP Server for AI agents. |
 
 ---
 
