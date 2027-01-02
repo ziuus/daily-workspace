@@ -91,9 +91,19 @@ function getUpdates({ since, category, search, limit = 50, offset = 0, tag, read
     params.push(Number(read_status));
   }
   if (search) {
-    sql += ' AND (title LIKE ? OR markdown_content LIKE ? OR tags LIKE ?)';
-    const query = `%${search}%`;
-    params.push(query, query, query);
+    // A search term is ordinary text, not a SQL wildcard expression. Search
+    // real tag strings rather than escaped JSON syntax or malformed values.
+    sql += ` AND (title LIKE ? ESCAPE '!' OR markdown_content LIKE ? ESCAPE '!'
+      OR category LIKE ? ESCAPE '!' OR EXISTS (
+        SELECT 1 FROM json_each(
+          CASE WHEN json_valid(tags) THEN
+            CASE WHEN json_type(tags) = 'array' THEN tags ELSE '[]' END
+          ELSE '[]' END
+        ) AS search_tag
+        WHERE search_tag.type = 'text' AND search_tag.value LIKE ? ESCAPE '!'
+      ))`;
+    const query = `%${String(search).replace(/[!%_]/g, char => '!' + char)}%`;
+    params.push(query, query, query, query);
   }
   if (tag) {
     // Tags are a JSON array. Search complete text members, not serialized

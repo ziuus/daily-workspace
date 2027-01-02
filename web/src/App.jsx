@@ -371,12 +371,14 @@ export default function App() {
       {/* Modals & Overlays */}
       <CommandPalette
         isOpen={isSearchOpen}
+        onOpen={() => setIsSearchOpen(true)}
         onClose={() => setIsSearchOpen(false)}
-        updates={updates}
         tasks={tasks}
         onSelectUpdate={(u) => {
           setSelectedUpdate(u);
-          if (activeTab === 'tasks') setActiveTab('all');
+          // Global search can open an entry outside the current feed category.
+          if (activeTab !== 'all') setActiveTab('all');
+          setCurrentOffset(0);
         }}
         onSelectTaskTab={() => setActiveTab('tasks')}
       />

@@ -1,15 +1,58 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Flame, Cpu, Newspaper, Sparkles, Terminal, X, ArrowRight } from 'lucide-react';
 
-export default function CommandPalette({ isOpen, onClose, updates, tasks, onSelectUpdate, onSelectTaskTab }) {
+const RESULT_LIMIT = 5;
+const initialSearch = () => ({ term: null, status: 'loading', items: [] });
+
+export default function CommandPalette({ isOpen, onOpen, onClose, tasks, onSelectUpdate, onSelectTaskTab }) {
   const [query, setQuery] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(initialSearch);
+  const term = query.trim();
+
+  useEffect(() => {
+    if (!isOpen) {
+      setQuery('');
+      setResult(initialSearch());
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    setResult({ term, status: 'loading', items: [] });
+    const timeout = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ limit: String(RESULT_LIMIT) });
+        if (term) params.set('search', term);
+        const response = await fetch('/api/updates?' + params, {
+          signal: controller.signal, cache: 'no-store', redirect: 'error',
+        });
+        if (!response.ok) throw new Error('Search request failed');
+        const items = await response.json();
+        if (!Array.isArray(items) || items.length > RESULT_LIMIT || !items.every(item =>
+          item && Number.isSafeInteger(item.id) && item.id > 0 &&
+          typeof item.title === 'string' && typeof item.category === 'string' &&
+          typeof item.markdown_content === 'string' && Array.isArray(item.tags) &&
+          item.tags.every(tag => typeof tag === 'string'))) {
+          throw new Error('Invalid search result');
+        }
+        if (active) setResult({ term, status: 'success', items });
+      } catch {
+        if (active) setResult({ term, status: 'error', items: [] });
+      }
+    }, term ? 150 : 0);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [isOpen, term, attempt]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         if (isOpen) onClose();
-        else setQuery('');
+        else { setQuery(''); onOpen(); }
       }
       if (e.key === 'Escape' && isOpen) {
         onClose();
@@ -17,15 +60,13 @@ export default function CommandPalette({ isOpen, onClose, updates, tasks, onSele
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onOpen, onClose]);
 
   if (!isOpen) return null;
 
-  const filteredUpdates = updates.filter(u => 
-    u.title.toLowerCase().includes(query.toLowerCase()) ||
-    u.category.toLowerCase().includes(query.toLowerCase()) ||
-    (u.tags && u.tags.some(t => t.toLowerCase().includes(query.toLowerCase())))
-  ).slice(0, 5);
+  // A result from a different input is never displayed while a new query loads.
+  const status = result.term === term ? result.status : 'loading';
+  const filteredUpdates = status === 'success' ? result.items : [];
 
   const filteredTasks = tasks.filter(t =>
     t.name.toLowerCase().includes(query.toLowerCase()) ||
@@ -59,10 +100,16 @@ export default function CommandPalette({ isOpen, onClose, updates, tasks, onSele
           {/* Feed Updates */}
           <div>
             <span className="text-[10px] font-bold font-mono tracking-wider text-slate-500 uppercase px-2 mb-2 block">
-              Intelligence Feed ({filteredUpdates.length})
+              Intelligence Feed{status === 'success' ? ' (' + filteredUpdates.length + ')' : ''}
             </span>
             <div className="space-y-1">
-              {filteredUpdates.length === 0 ? (
+              {status === 'loading' ? (
+                <div role="status" className="px-2 py-2 text-xs text-slate-400">Searching saved updates…</div>
+              ) : status === 'error' ? (
+                <div role="alert" className="px-2 py-2 text-xs text-amber-200">
+                  Could not search saved updates. <button type="button" onClick={() => setAttempt(n => n + 1)} className="underline">Retry search</button>
+                </div>
+              ) : filteredUpdates.length === 0 ? (
                 <div className="px-2 py-2 text-xs text-slate-500 italic">No matching feed entries</div>
               ) : (
                 filteredUpdates.map(u => (
