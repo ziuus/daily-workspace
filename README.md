@@ -14,6 +14,8 @@
 
 > **Development source, not a new package release.** Read [release status](#release-status-published-history-and-current-source-differ) before installing or evaluating the viewer.
 
+See the [full-history feed search benchmark](benchmarks/feed-search-2027-01-02/FEED_SEARCH_BENCHMARK.md) for measured local storage latency and limitations.
+
 > Building this in the open — if it saves you time, a star helps others find it.
 > Found a bug, or have an idea? [Open an issue](https://github.com/ziuus/daily-workspace/issues).
 > New feed sources and automation ideas welcome.
