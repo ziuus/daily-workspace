@@ -20,7 +20,7 @@
 
 ## Dashboard
 
-Use **All Feed** to read, search or add local updates. Open **Tasks** to
+Use **All Feed** to read or add local updates. **Search** (Ctrl/⌘+K) reads the full saved feed by title, body, category or tag, even when an update is outside the visible page. It shows up to five newest matching entries; the sidebar's Filter feed control only filters the displayed page. Search text is literal (including percent signs and underscores). Open **Tasks** to
 inspect saved task records and their past logs. Task execution and editing
 are disabled in the browser, even for records saved with an active status.
 
